@@ -11,7 +11,7 @@
 
 static Sound  beep;            // 預先載入的嗶聲
 static bool   audioReady = false;
-static float  remaining = 0.0f;
+static double remaining = 0.0; // 剩餘秒數（用 double 確保長倒數的準確性）
 static bool   ringing = false;
 static float  beepTimer = 0.0f;
 
@@ -50,9 +50,16 @@ void AlarmInit(void)
 
 void AlarmSet(int countdown)
 {
-    remaining = (float)countdown;
+    remaining = (double)countdown;
     ringing = false;
     beepTimer = 0.0f;
+}
+
+void AlarmCancel(void)
+{
+    remaining = 0.0;
+    ringing = false;
+    StopSound(beep);   // 若已響鈴也一併停止（安全機制）
 }
 
 bool AlarmUpdate(float dt)
@@ -69,12 +76,12 @@ bool AlarmUpdate(float dt)
         return true;
     }
 
-    if (remaining > 0.0f)
+    if (remaining > 0.0)
     {
-        remaining -= dt;
-        if (remaining <= 0.0f)
+        remaining -= (double)dt;
+        if (remaining <= 0.0)
         {
-            remaining = 0.0f;
+            remaining = 0.0;
             ringing = true;
             beepTimer = BEEP_INTERVAL;   // 立即響第一聲
             PlaySound(beep);
@@ -92,7 +99,7 @@ void AlarmStop(void)
 
 bool AlarmIsRinging(void) { return ringing; }
 
-int AlarmRemaining(void) { return (int)ceilf(remaining); }
+int AlarmRemaining(void) { return (int)ceil(remaining); }
 
 void AlarmShutdown(void)
 {
