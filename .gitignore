@@ -12,5 +12,11 @@ Thumbs.db
 # 依賴（若未來引入）
 node_modules/
 
+# C 建置產物
+build/
+*.o
+*.obj
+*.exe
+
 # 本地工具設定（OpenCode agent 設定，非遊戲內容）
 opencode.jsonc

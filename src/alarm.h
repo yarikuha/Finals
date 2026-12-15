@@ -1,0 +1,29 @@
+// 鬧鐘核心：倒數計時 + 響鈴（組員 A 負責）。
+#ifndef ALARM_H
+#define ALARM_H
+
+#include <stdbool.h>
+
+// 初始化音訊與嗶聲（程式啟動時呼叫一次）。
+void AlarmInit(void);
+
+// 設定鬧鐘：從現在起 countdown 秒後響鈴。
+void AlarmSet(int countdown);
+
+// 每幀呼叫；回傳 true 表示時間到、開始響鈴。
+// 響鈴後會持續呼叫直到 AlarmStop()。
+bool AlarmUpdate(float dt);
+
+// 關掉鬧鐘（小遊戲過關時呼叫）。
+void AlarmStop(void);
+
+// 目前是否正在響鈴。
+bool AlarmIsRinging(void);
+
+// 剩餘秒數（給倒數畫面顯示）。
+int AlarmRemaining(void);
+
+// 釋放音訊資源（程式結束時呼叫）。
+void AlarmShutdown(void);
+
+#endif // ALARM_H
