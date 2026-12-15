@@ -8,7 +8,12 @@
 void AlarmInit(void);
 
 // 設定鬧鐘：從現在起 countdown 秒後響鈴。
+// 最長可設定 23 小時 59 分（86340 秒），無 600 秒上限。
 void AlarmSet(int countdown);
+
+// 取消倒數（倒數畫面按 CANCEL 時呼叫）：
+// 停止倒數但不響鈴，可回到設定畫面重新設定。
+void AlarmCancel(void);
 
 // 每幀呼叫；回傳 true 表示時間到、開始響鈴。
 // 響鈴後會持續呼叫直到 AlarmStop()。
