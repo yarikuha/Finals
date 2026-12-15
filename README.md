@@ -1,23 +1,32 @@
 # ⏰ 起床鬧鐘挑戰（Wake-Up Alarm Challenge）
 
-一個「必須解題才能關掉鬧鐘」的網頁遊戲。睡前設定時間，時間到了會響鈴並隨機出現小遊戲，**解完題鬧鐘才會關**。
+一個「必須玩完小遊戲才能關掉鬧鐘」的**桌面遊戲**（C + Raylib）。
+睡前設定時間，時間到了會響鈴並隨機出現一款小遊戲，**過關後鬧鐘才會自動關掉**。
+
+視覺風格：Pixel Night Sky（像素星空）——設定與倒數是午夜藍星空，起床成功切換為暖色日出。
 
 ---
 
 ## 🎮 遊戲流程
 
-1. 睡前打開網頁，設定鬧鐘時間（時 / 分 / 秒），按「開始」。
-2. 倒數計時中……
-3. 時間到 → **系統響鈴** + **隨機出現一個小遊戲**。
-4. 玩完（過關）→ 鬧鐘自動關掉，顯示成功。
+```
+SETUP（設定時/分）→ COUNTDOWN（倒數）→ RINGING（響鈴 + 小遊戲）→ DONE（過關）
+```
 
-## 🕹️ 三個小遊戲（隨機出一個）
+1. 啟動程式，設定鬧鐘時間（時 / 分），按「START」。
+2. 倒數計時中……（可按 CANCEL 取消回到設定畫面）。
+3. 時間到 → **系統響鈴** + **隨機挑選一款小遊戲**。
+4. 玩完（過關）→ 鬧鐘自動關掉，進入日出畫面，可按「BACK HOME」再玩一次。
+
+---
+
+## 🕹️ 三個小遊戲（每次隨機出一個）
 
 | # | 遊戲 | 規則 | 負責組員 |
 |---|------|------|----------|
-| 1 | **翻牌配對** | 翻兩張牌，圖案相同即配對，全部配完過關 | 組員 A |
-| 2 | **256** | 2048 簡化版，4x4 滑動合併，達成 **256** 過關 | 組長 |
-| 3 | **ShotZombie** | 左右兩指反應，點對 +1 分、點錯停 1 秒，**30 秒內達 40 分**過關 | 組員 B |
+| 1 | **翻牌配對**（Memory Match） | 4x4 盤面 16 張牌（8 種圖案各兩張），翻兩張圖案相同即配對，8 對全部配完過關 | Yun |
+| 2 | **256** | 簡化版 2048：4x4 盤面方向鍵滑動合併，任一數字達 **256** 過關；死局自動重置 | Yun |
+| 3 | **ShotZombie** | 喪屍隨機從左/右側出現，點對側 +1 分、點錯停頓 1 秒，**30 秒內達 40 分**過關；失敗自動重來 | 許紘寧 |
 
 ---
 
@@ -25,12 +34,11 @@
 
 | 組員 | 負責內容 | 檔案 |
 |------|----------|------|
-| **組長（你）** | 主流程、鬧鐘計時、整合 merge、Code Review、**256 遊戲** | `js/main.js`、`js/alarm.js`、`js/games/game256.js` |
-| **組員 A** | **翻牌配對** + 共用 UI/CSS 美化 | `js/games/memory.js`、`css/style.css` |
-| **組員 B** | **ShotZombie** + 音效 / 動畫優化 | `js/games/zombie.js` |
+| **許紘寧（組長）** | C 語言骨架、主流程狀態機、**ShotZombie**、整合與合併（merge）、Code Review | `src/main.c`、`src/games/game.h`、`src/games/registry.c`、`src/games/zombie.c`、`CMakeLists.txt` |
+| **嚴俐文** | **鬧鐘核心**（倒數計時 + 響鈴）、像素星空 / 日出背景 | `src/alarm.c`、`src/alarm.h`、`src/sky.c`、`src/sky.h` |
+| **Yun** | **翻牌配對**、**256** | `src/games/memory.c`、`src/games/memory.h`、`src/games/game256.c` |
 
-> **分工原則**：每人own一個獨立檔案，互不衝突，merge 時最順。
-> 組長多負一個「整合 + Review」的角色，所以負責最簡單能先跑通的骨架。
+> **分工原則**：每人負責獨立檔案，互不衝突；小遊戲透過統一介面 `Game` 接進主程式，可平行開發。
 
 ---
 
@@ -38,77 +46,86 @@
 
 ```
 Finals/
-├── index.html              # 主頁面
-├── css/
-│   └── style.css           # 樣式（組員 A 可美化）
-├── js/
-│   ├── game-registry.js    # ★ 遊戲註冊表（協作橋樑，別動）
-│   ├── alarm.js            # 鬧鈴音效（組長）
-│   ├── main.js             # 主流程狀態機（組長）
-│   └── games/
-│       ├── memory.js       # 翻牌配對（組員 A）
-│       ├── game256.js      # 256（組長）
-│       └── zombie.js       # ShotZombie（組員 B）
-└── README.md
+├── CMakeLists.txt           # 建置設定（CMake + 內嵌 Raylib 靜態連結）
+├── build.bat                # 小遊戲獨立試玩建置腳本（-DTEST_MEMORY）
+├── external/
+│   └── raylib/              # 內嵌 Raylib 6.2（標頭檔 + libraylib.a + LICENSE）
+│       ├── include/
+│       └── lib/
+└── src/
+    ├── main.c               # 主程式與狀態機（許紘寧）
+    ├── alarm.c / alarm.h    # 鬧鐘核心：倒數 + 響鈴（嚴俐文）
+    ├── sky.c / sky.h        # 像素星空 / 日出背景（嚴俐文）
+    └── games/
+        ├── game.h           # ★ 小遊戲統一介面 Game（協作橋樑）
+        ├── registry.c       # ★ 遊戲註冊表：隨機挑選（協作橋樑）
+        ├── memory.c / memory.h   # 翻牌配對（Yun）
+        ├── game256.c        # 256 簡化版（Yun）
+        └── zombie.c         # ShotZombie（許紘寧）
 ```
 
 ---
 
 ## 🔌 遊戲介面規格（Interface Contract）★ 最重要
 
-每個小遊戲都是「外掛」，只要註冊到 `GameRegistry` 並實作以下介面，
-主流程就會自動隨機挑選、掛載、監聽通關。**三人照這個規格做，就能平行開發。**
+每個小遊戲都是「外掛」，只要 export 一個 `const Game` 並實作以下介面，
+主程式就會自動隨機挑選、掛載、監聽通關。**三人照這個規格做，就能平行開發。**
 
-```js
-GameRegistry.register({
-  id: "yourgame",          // 唯一 ID（英文，不可重複）
-  name: "遊戲名稱",         // 顯示名稱（中文）
-
-  mount(container) {       // 【初始化】建立 UI 到 container
-    // container 是給你的 DOM 元素，用 container.innerHTML = "..."
-  },
-
-  start() {                // 【開始】鬧鐘響時被呼叫，遊戲正式開始
-    // 重置狀態、開始計時、綁定輸入
-  },
-
-  stop() {                 // 【清理】遊戲結束 / 重置時被呼叫
-    // ★ 務必清除 setInterval / 移除事件監聽，避免洩漏
-  },
-});
+```c
+// src/games/game.h
+typedef struct Game {
+    const char *name;          // 遊戲名稱（顯示用）
+    void (*init)(void);        // 進入遊戲時呼叫（初始化狀態）
+    void (*update)(float dt);  // 每幀更新邏輯
+    void (*draw)(void);        // 每幀繪製畫面
+    bool (*isDone)(void);      // 回傳 true 代表過關（鬧鐘可關）
+    void (*shutdown)(void);    // 離開遊戲時呼叫（釋放資源）
+} Game;
 ```
 
 ### 通關怎麼回報？
 
-遊戲內部一旦達成過關條件，呼叫：
+`isDone()` 回傳 `true` 即可——主程式狀態機偵測到後會自動 `AlarmStop()` 關掉鬧鐘。
 
-```js
-GameRegistry.notifyComplete();   // 主流程會自動關掉鬧鐘
-```
+### 獨立試玩（不啟動主程式）
 
-### 每個檔案都已附「模擬通關」佔位按鈕
-
-骨架已可**直接執行整個流程**（設定時間 → 響鈴 → 出題 → 模擬通關 → 關鬧鐘）。
-各組員只要把佔位按鈕換成真正的遊戲邏輯即可，**不用更動介面結構**。
+- 翻牌配對：`build.bat` 產出 `build\memory_test.exe`（`-DTEST_MEMORY`）。
+- 256：`gcc -DTEST_256 ...` 單獨編譯 `src\games\game256.c`。
+- 各檔案的獨立 `main()` 都以 `#ifdef` 包起來，與主程式一起編譯不會衝突。
 
 ---
 
-## 🚀 如何執行
+## 🚀 如何建置與執行
 
-純靜態頁面，不需要 build：
+### 需求
 
-- **方法 1**：直接用瀏覽器打開 `index.html`。
-- **方法 2**（建議，避免 CORS 問題）：用本地伺服器
-  ```bash
-  # 若有 Python
-  python -m http.server 8000
-  # 或若有 Node
-  npx serve
-  ```
-  然後開 `http://localhost:8000`。
+- **CMake** ≥ 3.16
+- **MinGW-w64 gcc**（支援 C11；請確認 `gcc --version` 為 GCC 11+，
+  舊版 Dev-Cpp 的 gcc 3.x 無法編譯）
+- Raylib **不需另外下載**：已內嵌 `external/raylib/`（預編譯靜態庫，靜態連結產出單一 exe，無 DLL 依賴）。
 
-> 提示：鬧鈴音效需要「用戶互動」後才能播放（瀏覽器 autoplay 政策）。
-> 點「開始」按鈕就是用戶互動，所以音頻會被解鎖，沒問題。
+### 建置（在 repo 根目錄執行）
+
+```bat
+cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_C_COMPILER=gcc
+cmake --build build
+```
+
+> 注意：`CMakeLists.txt` 用 GLOB 收集 `src/*.c`，**新增原始檔後必須重新執行 cmake 設定**，否則新檔不會被編入。
+
+### 執行
+
+```bat
+build\WakeUpAlarmChallenge.exe
+```
+
+### 快速測試模式（跳過設定畫面）
+
+```bat
+build\WakeUpAlarmChallenge.exe quick
+```
+
+→ 直接以 **10 秒倒數**開始，方便快速測試響鈴與完整流程。
 
 ---
 
@@ -116,9 +133,7 @@ GameRegistry.notifyComplete();   // 主流程會自動關掉鬧鐘
 
 1. **禁止直接改 `main`**：每人先開自己的分支
    ```bash
-   git checkout -b feat/memory-game      # 組員 A
-   git checkout -b feat/zombie-game      # 組員 B
-   git checkout -b feat/game256          # 組長
+   git checkout -b feat/<branch-name>
    ```
 2. 完成後 commit（**繁體中文、50 字內**）：
    ```
@@ -134,9 +149,10 @@ GameRegistry.notifyComplete();   // 主流程會自動關掉鬧鐘
 
 ## ✅ 驗收清單（Gate Check）
 
-- [ ] 設定時間 → 按開始 → 倒數正常
-- [ ] 時間到 → 鬧鈴響 + 隨機出一個遊戲
-- [ ] 三個遊戲都能過關
-- [ ] 過關後鬧鈴自動關掉
-- [ ] 重置按鈕可回到初始狀態
-- [ ] 手機版可正常操作（256 支援滑動、ShotZombie 支援點擊）
+- [ ] 設定時間 → 按 START → 倒數正常
+- [ ] 時間到 → 鬧鈴響 + 隨機出一款遊戲
+- [ ] 三款遊戲都能過關
+- [ ] 過關後鬧鈴自動關掉，進入日出畫面
+- [ ] BACK HOME 可回到設定畫面再玩一次
+- [ ] `quick` 快速測試模式可正常跑完整流程
+- [ ] 建置零警告（`-Wall -Wextra -Werror`）
