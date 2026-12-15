@@ -15,8 +15,8 @@ typedef struct Game {
 } Game;
 
 // 三個小遊戲的實作（各自由負責組員完成）
-extern const Game GameMemory;      // 翻牌配對（組員 A）
-extern const Game Game256;         // 256 簡化版（組長）
-extern const Game GameZombie;      // ShotZombie（組員 B）
+extern const Game GameMemory;      // 翻牌配對（Yun）
+extern const Game Game256;         // 256 簡化版（Yun）
+extern const Game GameZombie;      // ShotZombie（許紘寧）
 
 #endif // GAME_H
