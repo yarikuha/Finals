@@ -1,0 +1,16 @@
+# 系統檔
+.DS_Store
+Thumbs.db
+
+# 編輯器
+.vscode/
+.idea/
+
+# 日誌
+*.log
+
+# 依賴（若未來引入）
+node_modules/
+
+# 本地工具設定（OpenCode agent 設定，非遊戲內容）
+opencode.jsonc

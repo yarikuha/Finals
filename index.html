@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>起床鬧鐘挑戰</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app">
+    <!-- 標題 -->
+    <header class="header">
+      <h1>⏰ 起床鬧鐘挑戰</h1>
+      <p class="subtitle">時間到了要解題，才能關掉鬧鐘！</p>
+    </header>
+
+    <!-- 設定區 -->
+    <section class="panel" id="setupPanel">
+      <h2>設定鬧鐘時間</h2>
+      <div class="time-inputs">
+        <label>
+          <span>時</span>
+          <input type="number" id="inputHour" min="0" max="23" value="7">
+        </label>
+        <label>
+          <span>分</span>
+          <input type="number" id="inputMinute" min="0" max="59" value="0">
+        </label>
+        <label>
+          <span>秒</span>
+          <input type="number" id="inputSecond" min="0" max="59" value="10">
+        </label>
+      </div>
+
+      <!-- 快速測試按鈕（方便開發測試，上線可移除） -->
+      <div class="quick-tests">
+        <span>快速測試：</span>
+        <button class="btn btn-small" data-seconds="5">5 秒</button>
+        <button class="btn btn-small" data-seconds="10">10 秒</button>
+        <button class="btn btn-small" data-seconds="30">30 秒</button>
+      </div>
+
+      <div class="actions">
+        <button class="btn btn-primary" id="btnStart">開始</button>
+        <button class="btn btn-secondary" id="btnReset">重置</button>
+      </div>
+    </section>
+
+    <!-- 狀態區 -->
+    <section class="panel" id="statusPanel">
+      <div class="status-row">
+        <span class="status-label">狀態：</span>
+        <span class="status-value" id="statusText">等待設定</span>
+      </div>
+      <div class="countdown" id="countdown">--:--:--</div>
+      <div class="current-game" id="currentGameName"></div>
+    </section>
+
+    <!-- 遊戲區域：小遊戲會動態掛載在這裡 -->
+    <section class="panel game-area" id="gameArea">
+      <div class="game-placeholder" id="gamePlaceholder">
+        遊戲區域（鬧鐘響後會隨機出現小遊戲）
+      </div>
+      <div id="gameContainer"></div>
+    </section>
+
+    <!-- 完成訊息 -->
+    <section class="panel success-panel hidden" id="successPanel">
+      <h2>🎉 恭喜過關！</h2>
+      <p>鬧鐘已關掉，祝你有美好的一天！</p>
+      <button class="btn btn-primary" id="btnAgain">再玩一次</button>
+    </section>
+  </div>
+
+  <!-- 腳本：注意載入順序（registry 必須最先） -->
+  <script src="js/game-registry.js"></script>
+  <script src="js/alarm.js"></script>
+  <script src="js/games/memory.js"></script>
+  <script src="js/games/game256.js"></script>
+  <script src="js/games/zombie.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
