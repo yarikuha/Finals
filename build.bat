@@ -33,7 +33,7 @@ if not exist external\raylib\include\raylib.h (
 if not exist build mkdir build
 
 gcc -std=c11 -Wall -Wextra -Werror -O2 -DTEST_MEMORY ^
-    -Iexternal\raylib\include ^
+    -Iexternal\raylib\include -Isrc ^
     src\games\memory.c ^
     -o build\memory_test.exe ^
     -Lexternal\raylib\lib -lraylib -lopengl32 -lgdi32 -lwinmm
