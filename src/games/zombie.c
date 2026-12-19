@@ -1,7 +1,7 @@
 // ShotZombie 喪屍射擊（許紘寧 負責）
 //
-// 規則：喪屍隨機從左側或右側出現，點對側 +1 分；點錯停頓 1 秒。
-//       30 秒內達 40 分即過關（鬧鐘自動關掉）。
+// 規則：喪屍隨機從左側或右側出現，點對側 +1 分；點錯停頓 0.5 秒。
+//       30 秒內達 25 分即過關（鬧鐘自動關掉）。
 //       時間到未達標 → 顯示失敗訊息後自動重新來過（鬧鐘繼續響）。
 //
 // 操作：滑鼠點擊喪屍所在半屏，或按 ← / → 方向鍵。
@@ -11,8 +11,8 @@
 #include <stdlib.h>
 
 #define GAME_TIME     30.0f   // 每輪時間（秒）
-#define TARGET_SCORE  40      // 過關所需分數
-#define STUN_TIME     1.0f    // 點錯的停頓時間（秒）
+#define TARGET_SCORE  25      // 過關所需分數
+#define STUN_TIME     0.5f    // 點錯的停頓時間（秒）
 #define SPAWN_MIN     0.25f   // 命中後，下一隻喪屍最短出現間隔（秒）
 #define SPAWN_MAX     0.70f   // 命中後，下一隻喪屍最長出現間隔（秒）
 #define LOST_PAUSE    1.5f    // 失敗訊息停留時間（秒）
@@ -138,7 +138,7 @@ static void Shoot(ZombieSide shot)
     }
     else
     {
-        // 點錯：停頓 1 秒
+        // 點錯：停頓 0.5 秒
         g.stunTimer = STUN_TIME;
         g.missFlash = 0.3f;
         PlaySound(sfxMiss);
