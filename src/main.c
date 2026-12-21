@@ -114,10 +114,11 @@ static void DrawNumberPanel(Rectangle box, int value)
 
 // 畫滾動時間軸（鬧鐘模式專用）：中央為選取值，上下顯示相鄰值並漸淡。
 // max = 值總數（小時 24 / 分鐘 60），spacing = 每列垂直間距（像素）。
-static void DrawTimeWheel(Rectangle box, int value, int max, int fontSize, int spacing)
+// active = 是否為鍵盤操控的選取輪（選取中邊框為黃色）。
+static void DrawTimeWheel(Rectangle box, int value, int max, int fontSize, int spacing, bool active)
 {
     DrawRectangleRec(box, COL_PANEL);
-    DrawRectangleLinesEx(box, 2.0f, COL_PURPLE);
+    DrawRectangleLinesEx(box, 2.0f, active ? COL_STAR : COL_PURPLE);
 
     // 中央選取帶（高亮）
     Rectangle band = { box.x + 2.0f, box.y + box.height / 2.0f - spacing / 2.0f,
@@ -162,6 +163,7 @@ int main(int argc, char *argv[])
     int   draggingWheel = -1;    // -1=未拖曳, 0=小時輪, 1=分鐘輪
     float dragStartY    = 0.0f;  // 拖曳起始 Y 座標
     int   dragStartVal  = 0;     // 拖曳起始時的值
+    int   selectedWheel = 0;     // 鍵盤操控的選取輪：0=小時輪, 1=分鐘輪
 
     // 快速測試模式：./WakeUpAlarmChallenge quick → 直接 10 秒倒數
     bool quick = (argc > 1 && strcmp(argv[1], "quick") == 0);
@@ -214,7 +216,7 @@ int main(int argc, char *argv[])
             }
             else
             {
-                // 鬧鐘模式：滾動時間軸（拖曳或滾輪調整，數值環繞 0～23 / 0～59）
+                // 鬧鐘模式：滾動時間軸（拖曳／滾輪／鍵盤調整，數值環繞 0～23 / 0～59）
                 Rectangle hourWheel   = { 295, 162, 90, 150 };
                 Rectangle minuteWheel = { 415, 162, 90, 150 };
                 Vector2 m = GetMousePosition();
@@ -228,17 +230,17 @@ int main(int argc, char *argv[])
                         minutes = (minutes + (wheelStep > 0 ? 1 : -1) + 60) % 60;
                 }
 
-                // 拖曳：按住輪內並上下移動，每 28px 換一格
+                // 拖曳：按住輪內並上下移動，每 56px 換一格（降低靈敏度）
                 if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
                 {
                     if (CheckCollisionPointRec(m, hourWheel))
-                    { draggingWheel = 0; dragStartY = m.y; dragStartVal = hours; }
+                    { draggingWheel = 0; dragStartY = m.y; dragStartVal = hours; selectedWheel = 0; }
                     else if (CheckCollisionPointRec(m, minuteWheel))
-                    { draggingWheel = 1; dragStartY = m.y; dragStartVal = minutes; }
+                    { draggingWheel = 1; dragStartY = m.y; dragStartVal = minutes; selectedWheel = 1; }
                 }
                 if (IsMouseButtonDown(MOUSE_BUTTON_LEFT) && draggingWheel >= 0)
                 {
-                    float delta = (dragStartY - m.y) / 28.0f;
+                    float delta = (dragStartY - m.y) / 56.0f;
                     int step = (int)(delta + (delta > 0 ? 0.5f : -0.5f));
                     int max = (draggingWheel == 0) ? 24 : 60;
                     int v = ((dragStartVal + step) % max + max) % max;
@@ -246,6 +248,18 @@ int main(int argc, char *argv[])
                     else                    minutes = v;
                 }
                 if (IsMouseButtonReleased(MOUSE_BUTTON_LEFT)) draggingWheel = -1;
+
+                // 鍵盤操控：左右鍵切換小時／分鐘輪，上下鍵調整選取輪（1 格）
+                if (IsKeyPressed(KEY_LEFT)  || IsKeyPressed(KEY_RIGHT))
+                    selectedWheel = 1 - selectedWheel;
+                if (IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_DOWN))
+                {
+                    int dir = IsKeyPressed(KEY_UP) ? 1 : -1;
+                    if (selectedWheel == 0)
+                        hours = (hours + dir + 24) % 24;
+                    else
+                        minutes = (minutes + dir + 60) % 60;
+                }
             }
 
             // 倒計時模式：0 時 0 分不能開始；鬧鐘模式：任何時間都合法（00:00 也可以）
@@ -358,10 +372,10 @@ int main(int argc, char *argv[])
                 // ---- 鬧鐘模式：滾動時間軸（wake me up at __:__） ----
                 DrawTextCentered("wake me up at", 128, 22, COL_PURPLE);
 
-                // 小時輪 + 冒號 + 分鐘輪（與更新階段座標一致）
-                DrawTimeWheel((Rectangle){ 295, 162, 90, 150 }, hours, 24, 36, 28);
+                // 小時輪 + 冒號 + 分鐘輪（與更新階段座標一致）；鍵盤選取輪以黃框標示
+                DrawTimeWheel((Rectangle){ 295, 162, 90, 150 }, hours, 24, 36, 28, selectedWheel == 0);
                 DrawText(":", 394, 219, 36, COL_STAR);
-                DrawTimeWheel((Rectangle){ 415, 162, 90, 150 }, minutes, 60, 36, 28);
+                DrawTimeWheel((Rectangle){ 415, 162, 90, 150 }, minutes, 60, 36, 28, selectedWheel == 1);
 
                 DrawTextCenteredAt("HOURS", 320, 14, COL_PURPLE, 340);
                 DrawTextCenteredAt("MINUTES", 320, 14, COL_PURPLE, 460);
@@ -373,7 +387,7 @@ int main(int argc, char *argv[])
                                                 lt->tm_hour, lt->tm_min, lt->tm_sec);
                 DrawText(nowTxt, SCREEN_W - MeasureText(nowTxt, 16) - 20, 48, 16, COL_STAR);
 
-                DrawTextCentered("drag or scroll the wheels to set time (past times ring tomorrow)",
+                DrawTextCentered("arrows: left/right switch wheel, up/down adjust (past times ring tomorrow)",
                                  398, 14, (Color){ 0x8A, 0x90, 0xB0, 255 });
             }
 
