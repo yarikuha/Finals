@@ -164,6 +164,7 @@ int main(int argc, char *argv[])
     float dragStartY    = 0.0f;  // 拖曳起始 Y 座標
     int   dragStartVal  = 0;     // 拖曳起始時的值
     int   selectedWheel = 0;     // 鍵盤操控的選取輪：0=小時輪, 1=分鐘輪
+    float wheelCooldown = 0.0f;  // 滾輪冷卻秒數：避免觸控面板一次滑動跳太多格
 
     // 快速測試模式：./WakeUpAlarmChallenge quick → 直接 10 秒倒數
     bool quick = (argc > 1 && strcmp(argv[1], "quick") == 0);
@@ -222,15 +223,21 @@ int main(int argc, char *argv[])
                 Vector2 m = GetMousePosition();
                 float wheelStep = GetMouseWheelMove();
 
-                if (wheelStep != 0.0f)
+                // 滾輪冷卻：每次調整後 0.15 秒內不接受新的滾輪事件，
+                // 且單次事件最多 1 格（觸控面板滑動會產生大量連續事件，
+                // 不限制會一次跳好幾格）
+                if (wheelCooldown > 0.0f) wheelCooldown -= dt;
+                if (wheelStep != 0.0f && wheelCooldown <= 0.0f)
                 {
+                    int dir = (wheelStep > 0) ? 1 : -1;
                     if (CheckCollisionPointRec(m, hourWheel))
-                        hours = (hours + (wheelStep > 0 ? 1 : -1) + 24) % 24;
+                        hours = (hours + dir + 24) % 24;
                     if (CheckCollisionPointRec(m, minuteWheel))
-                        minutes = (minutes + (wheelStep > 0 ? 1 : -1) + 60) % 60;
+                        minutes = (minutes + dir + 60) % 60;
+                    wheelCooldown = 0.15f;
                 }
 
-                // 拖曳：按住輪內並上下移動，每 12000px 換一格（實質上停用拖曳）
+                // 拖曳：按住輪內並上下移動，每 500px 換一格（正常手感）
                 if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
                 {
                     if (CheckCollisionPointRec(m, hourWheel))
@@ -240,7 +247,7 @@ int main(int argc, char *argv[])
                 }
                 if (IsMouseButtonDown(MOUSE_BUTTON_LEFT) && draggingWheel >= 0)
                 {
-                    float delta = (dragStartY - m.y) / 12000.0f;
+                    float delta = (dragStartY - m.y) / 500.0f;
                     int step = (int)(delta + (delta > 0 ? 0.5f : -0.5f));
                     int max = (draggingWheel == 0) ? 24 : 60;
                     int v = ((dragStartVal + step) % max + max) % max;
