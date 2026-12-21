@@ -5,7 +5,7 @@
 //
 // 兩種設定模式：
 //   - 倒計時模式（COUNTDOWN）：設定「時長」，例如 8 小時後響鈴。
-//   - 鬧鐘模式（ALARM CLOCK）：設定「目標時間」，連結電腦時間，例如 7:00 響鈴。
+//   - 鬧鐘模式（ALARM CLOCK）：滾動時間軸設定「目標時間」，連結電腦時間，例如 7:00 響鈴。
 //
 // 視覺風格：Pixel Night Sky（像素星空風）
 //   - 設定/倒數/響鈴：午夜藍星空 + 閃爍星星 + 像素月亮
@@ -112,6 +112,33 @@ static void DrawNumberPanel(Rectangle box, int value)
              fontSize, COL_STAR);
 }
 
+// 畫滾動時間軸（鬧鐘模式專用）：中央為選取值，上下顯示相鄰值並漸淡。
+// max = 值總數（小時 24 / 分鐘 60），spacing = 每列垂直間距（像素）。
+static void DrawTimeWheel(Rectangle box, int value, int max, int fontSize, int spacing)
+{
+    DrawRectangleRec(box, COL_PANEL);
+    DrawRectangleLinesEx(box, 2.0f, COL_PURPLE);
+
+    // 中央選取帶（高亮）
+    Rectangle band = { box.x + 2.0f, box.y + box.height / 2.0f - spacing / 2.0f,
+                       box.width - 4.0f, (float)spacing };
+    DrawRectangleRec(band, COL_BTN_HOVER);
+    DrawRectangleLinesEx(band, 1.0f, COL_STAR);
+
+    // 畫 5 列數字：中央為選取值（亮黃），上下逐漸變淡
+    for (int i = -2; i <= 2; i++)
+    {
+        int v = ((value + i) % max + max) % max;
+        int cy = (int)(box.y + box.height / 2.0f + i * spacing);
+        int d = (i < 0) ? -i : i;
+        Color col = (i == 0)
+                  ? COL_STAR
+                  : (Color){ 0x8A, 0x90, 0xB0, (unsigned char)(170 - d * 70) };
+        DrawTextCenteredAt(TextFormat("%02d", v), cy - fontSize / 2, fontSize, col,
+                           (int)(box.x + box.width / 2.0f));
+    }
+}
+
 // ---------------------------------------------------------------------------
 // 主程式
 // ---------------------------------------------------------------------------
@@ -130,6 +157,11 @@ int main(int argc, char *argv[])
     int hours = 8;              // 預設 8 小時
     int minutes = 0;            // 預設 0 分鐘
     const Game *game = NULL;
+
+    // 鬧鐘模式滾輪拖曳狀態
+    int   draggingWheel = -1;    // -1=未拖曳, 0=小時輪, 1=分鐘輪
+    float dragStartY    = 0.0f;  // 拖曳起始 Y 座標
+    int   dragStartVal  = 0;     // 拖曳起始時的值
 
     // 快速測試模式：./WakeUpAlarmChallenge quick → 直接 10 秒倒數
     bool quick = (argc > 1 && strcmp(argv[1], "quick") == 0);
@@ -153,25 +185,74 @@ int main(int argc, char *argv[])
             Rectangle modeCountdownBtn = { 240, 78, 140, 40 };
             Rectangle modeAlarmBtn     = { 420, 78, 140, 40 };
             if (ButtonClicked(modeCountdownBtn, true)) mode = MODE_COUNTDOWN;
-            if (ButtonClicked(modeAlarmBtn, true))     mode = MODE_ALARM;
+            if (ButtonClicked(modeAlarmBtn, true))
+            {
+                mode = MODE_ALARM;
+                // 預設帶入目前電腦時間，再捲動調整（直覺起點）
+                time_t now = time(NULL);
+                struct tm *lt = localtime(&now);
+                hours = lt->tm_hour;
+                minutes = lt->tm_min;
+            }
 
-            // 滑鼠點擊 +/- 按鈕調整；小時 0～23、分鐘 0～59（不允許負數）
-            Rectangle hourMinus   = { 146, 173, 44, 44 };
-            Rectangle hourPlus    = { 330, 173, 44, 44 };
-            Rectangle minuteMinus = { 426, 173, 44, 44 };
-            Rectangle minutePlus  = { 610, 173, 44, 44 };
-            Rectangle startBtn    = { 325, 310, 150, 48 };
+            if (mode == MODE_COUNTDOWN)
+            {
+                // 倒計時模式：滑鼠點擊 +/- 按鈕調整；小時 0～23、分鐘 0～59（不允許負數）
+                Rectangle hourMinus   = { 146, 173, 44, 44 };
+                Rectangle hourPlus    = { 330, 173, 44, 44 };
+                Rectangle minuteMinus = { 426, 173, 44, 44 };
+                Rectangle minutePlus  = { 610, 173, 44, 44 };
 
-            if (ButtonClicked(hourMinus, true))
-                if (hours > 0) hours--;
-            if (ButtonClicked(hourPlus, true))
-                if (hours < 23) hours++;
-            if (ButtonClicked(minuteMinus, true))
-                if (minutes > 0) minutes--;
-            if (ButtonClicked(minutePlus, true))
-                if (minutes < 59) minutes++;
+                if (ButtonClicked(hourMinus, true))
+                    if (hours > 0) hours--;
+                if (ButtonClicked(hourPlus, true))
+                    if (hours < 23) hours++;
+                if (ButtonClicked(minuteMinus, true))
+                    if (minutes > 0) minutes--;
+                if (ButtonClicked(minutePlus, true))
+                    if (minutes < 59) minutes++;
+            }
+            else
+            {
+                // 鬧鐘模式：滾動時間軸（拖曳或滾輪調整，數值環繞 0～23 / 0～59）
+                Rectangle hourWheel   = { 295, 162, 90, 150 };
+                Rectangle minuteWheel = { 415, 162, 90, 150 };
+                Vector2 m = GetMousePosition();
+                float wheelStep = GetMouseWheelMove();
+
+                if (wheelStep != 0.0f)
+                {
+                    if (CheckCollisionPointRec(m, hourWheel))
+                        hours = (hours + (wheelStep > 0 ? 1 : -1) + 24) % 24;
+                    if (CheckCollisionPointRec(m, minuteWheel))
+                        minutes = (minutes + (wheelStep > 0 ? 1 : -1) + 60) % 60;
+                }
+
+                // 拖曳：按住輪內並上下移動，每 28px 換一格
+                if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
+                {
+                    if (CheckCollisionPointRec(m, hourWheel))
+                    { draggingWheel = 0; dragStartY = m.y; dragStartVal = hours; }
+                    else if (CheckCollisionPointRec(m, minuteWheel))
+                    { draggingWheel = 1; dragStartY = m.y; dragStartVal = minutes; }
+                }
+                if (IsMouseButtonDown(MOUSE_BUTTON_LEFT) && draggingWheel >= 0)
+                {
+                    float delta = (dragStartY - m.y) / 28.0f;
+                    int step = (int)(delta + (delta > 0 ? 0.5f : -0.5f));
+                    int max = (draggingWheel == 0) ? 24 : 60;
+                    int v = ((dragStartVal + step) % max + max) % max;
+                    if (draggingWheel == 0) hours = v;
+                    else                    minutes = v;
+                }
+                if (IsMouseButtonReleased(MOUSE_BUTTON_LEFT)) draggingWheel = -1;
+            }
 
             // 倒計時模式：0 時 0 分不能開始；鬧鐘模式：任何時間都合法（00:00 也可以）
+            // START 位置依模式不同：倒計時在面板下方，鬧鐘在滾輪下方
+            Rectangle startBtn = (mode == MODE_ALARM)
+                               ? (Rectangle){ 325, 336, 150, 44 }
+                               : (Rectangle){ 325, 310, 150, 48 };
             bool canStart = (mode == MODE_ALARM) || (hours > 0 || minutes > 0);
             if (ButtonClicked(startBtn, canStart) && canStart)
             {
@@ -257,40 +338,61 @@ int main(int argc, char *argv[])
                        COL_BTN_HOVER,
                        mode == MODE_ALARM ? COL_STAR : COL_PURPLE, true);
 
-            // 副標題依模式變化
-            DrawTextCentered(mode == MODE_COUNTDOWN ? "Wake me up in..." : "Wake me up at...",
-                             124, 20, COL_PURPLE);
+            bool canStart = (mode == MODE_ALARM) || (hours > 0 || minutes > 0);
 
-            // 小時面板 + 加減按鈕
-            DrawNumberPanel((Rectangle){ 200, 150, 120, 90 }, hours);
-            DrawTextCenteredAt("HOURS", 248, 18, COL_PURPLE, 260);
-            // 分鐘面板 + 加減按鈕
-            DrawNumberPanel((Rectangle){ 480, 150, 120, 90 }, minutes);
-            DrawTextCenteredAt("MINUTES", 248, 18, COL_PURPLE, 540);
-
-            // 鬧鐘模式：顯示目前電腦時間，方便設定目標時間
-            if (mode == MODE_ALARM)
+            if (mode == MODE_COUNTDOWN)
             {
+                // ---- 倒計時模式：數字面板 + +/- 按鈕（原有版面） ----
+                DrawTextCentered("Wake me up in...", 124, 20, COL_PURPLE);
+
+                DrawNumberPanel((Rectangle){ 200, 150, 120, 90 }, hours);
+                DrawTextCenteredAt("HOURS", 248, 18, COL_PURPLE, 260);
+                DrawNumberPanel((Rectangle){ 480, 150, 120, 90 }, minutes);
+                DrawTextCenteredAt("MINUTES", 248, 18, COL_PURPLE, 540);
+
+                DrawTextCentered("Set hours and minutes, then press START",
+                                 380, 16, (Color){ 0x8A, 0x90, 0xB0, 255 });
+            }
+            else
+            {
+                // ---- 鬧鐘模式：滾動時間軸（wake me up at __:__） ----
+                DrawTextCentered("wake me up at", 128, 22, COL_PURPLE);
+
+                // 小時輪 + 冒號 + 分鐘輪（與更新階段座標一致）
+                DrawTimeWheel((Rectangle){ 295, 162, 90, 150 }, hours, 24, 36, 28);
+                DrawText(":", 394, 219, 36, COL_STAR);
+                DrawTimeWheel((Rectangle){ 415, 162, 90, 150 }, minutes, 60, 36, 28);
+
+                DrawTextCenteredAt("HOURS", 320, 14, COL_PURPLE, 340);
+                DrawTextCenteredAt("MINUTES", 320, 14, COL_PURPLE, 460);
+
+                // 右上角顯示目前電腦時間
                 time_t now = time(NULL);
                 struct tm *lt = localtime(&now);
-                DrawTextCentered(TextFormat("NOW: %02d:%02d:%02d",
-                                            lt->tm_hour, lt->tm_min, lt->tm_sec),
-                                 280, 20, COL_STAR);
+                const char *nowTxt = TextFormat("NOW: %02d:%02d:%02d",
+                                                lt->tm_hour, lt->tm_min, lt->tm_sec);
+                DrawText(nowTxt, SCREEN_W - MeasureText(nowTxt, 16) - 20, 48, 16, COL_STAR);
+
+                DrawTextCentered("drag or scroll the wheels to set time (past times ring tomorrow)",
+                                 398, 14, (Color){ 0x8A, 0x90, 0xB0, 255 });
             }
 
-            DrawTextCentered(mode == MODE_COUNTDOWN
-                                 ? "Set hours and minutes, then press START"
-                                 : "Set target time, then press START (past times ring tomorrow)",
-                             380, 16, (Color){ 0x8A, 0x90, 0xB0, 255 });
-
-            // 按鈕繪製（與更新階段的座標完全一致）
-            DrawButton((Rectangle){ 146, 173, 44, 44 }, "-", 24, COL_BTN, COL_BTN_HOVER, COL_STAR, true);
-            DrawButton((Rectangle){ 330, 173, 44, 44 }, "+", 24, COL_BTN, COL_BTN_HOVER, COL_STAR, true);
-            DrawButton((Rectangle){ 426, 173, 44, 44 }, "-", 24, COL_BTN, COL_BTN_HOVER, COL_STAR, true);
-            DrawButton((Rectangle){ 610, 173, 44, 44 }, "+", 24, COL_BTN, COL_BTN_HOVER, COL_STAR, true);
-            bool canStart = (mode == MODE_ALARM) || (hours > 0 || minutes > 0);
-            DrawButton((Rectangle){ 325, 310, 150, 48 }, "START", 24, COL_BTN, COL_BTN_HOVER, COL_STAR,
-                       canStart);
+            if (mode == MODE_COUNTDOWN)
+            {
+                // 倒計時模式按鈕（與更新階段座標完全一致）
+                DrawButton((Rectangle){ 146, 173, 44, 44 }, "-", 24, COL_BTN, COL_BTN_HOVER, COL_STAR, true);
+                DrawButton((Rectangle){ 330, 173, 44, 44 }, "+", 24, COL_BTN, COL_BTN_HOVER, COL_STAR, true);
+                DrawButton((Rectangle){ 426, 173, 44, 44 }, "-", 24, COL_BTN, COL_BTN_HOVER, COL_STAR, true);
+                DrawButton((Rectangle){ 610, 173, 44, 44 }, "+", 24, COL_BTN, COL_BTN_HOVER, COL_STAR, true);
+                DrawButton((Rectangle){ 325, 310, 150, 48 }, "START", 24, COL_BTN, COL_BTN_HOVER, COL_STAR,
+                           canStart);
+            }
+            else
+            {
+                // 鬧鐘模式：START 在滾輪下方
+                DrawButton((Rectangle){ 325, 336, 150, 44 }, "START", 22, COL_BTN, COL_BTN_HOVER, COL_STAR,
+                           canStart);
+            }
             break;
         }
 
