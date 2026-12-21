@@ -172,7 +172,7 @@ int main(int argc, char *argv[])
                 state = STATE_SETUP;
             }
             // 倒數結束 → 自動響鈴並隨機進入一款小遊戲
-            if (AlarmUpdate(dt))
+            if (AlarmUpdate())
             {
                 game = RegistryPickRandomGame();
                 game->init();
@@ -182,7 +182,7 @@ int main(int argc, char *argv[])
         }
 
         case STATE_RINGING:
-            AlarmUpdate(dt);        // 維持響鈴（無取消按鈕，只能過關停止）
+            AlarmUpdate();          // 維持響鈴（無取消按鈕，只能過關停止）
             game->update(dt);
             if (game->isDone())
             {

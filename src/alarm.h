@@ -17,7 +17,8 @@ void AlarmCancel(void);
 
 // 每幀呼叫；回傳 true 表示時間到、開始響鈴。
 // 響鈴後會持續呼叫直到 AlarmStop()。
-bool AlarmUpdate(float dt);
+// 內部以 GetTime()（牆Clock時間）計時，視窗被擋住或最小化時倒數仍正確。
+bool AlarmUpdate(void);
 
 // 關掉鬧鐘（小遊戲過關時呼叫）。
 void AlarmStop(void);
