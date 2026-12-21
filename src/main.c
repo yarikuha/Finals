@@ -230,7 +230,7 @@ int main(int argc, char *argv[])
                         minutes = (minutes + (wheelStep > 0 ? 1 : -1) + 60) % 60;
                 }
 
-                // 拖曳：按住輪內並上下移動，每 84px 換一格（進一步降低靈敏度）
+                // 拖曳：按住輪內並上下移動，每 140px 換一格（大幅降低靈敏度）
                 if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
                 {
                     if (CheckCollisionPointRec(m, hourWheel))
@@ -240,7 +240,7 @@ int main(int argc, char *argv[])
                 }
                 if (IsMouseButtonDown(MOUSE_BUTTON_LEFT) && draggingWheel >= 0)
                 {
-                    float delta = (dragStartY - m.y) / 84.0f;
+                    float delta = (dragStartY - m.y) / 140.0f;
                     int step = (int)(delta + (delta > 0 ? 0.5f : -0.5f));
                     int max = (draggingWheel == 0) ? 24 : 60;
                     int v = ((dragStartVal + step) % max + max) % max;
@@ -380,12 +380,12 @@ int main(int argc, char *argv[])
                 DrawTextCenteredAt("HOURS", 320, 14, COL_PURPLE, 340);
                 DrawTextCenteredAt("MINUTES", 320, 14, COL_PURPLE, 460);
 
-                // 右上角顯示目前電腦時間
+                // 右側顯示目前電腦時間（放在月亮下方，避免重疊）
                 time_t now = time(NULL);
                 struct tm *lt = localtime(&now);
                 const char *nowTxt = TextFormat("NOW: %02d:%02d:%02d",
                                                 lt->tm_hour, lt->tm_min, lt->tm_sec);
-                DrawText(nowTxt, SCREEN_W - MeasureText(nowTxt, 16) - 20, 48, 16, COL_STAR);
+                DrawText(nowTxt, SCREEN_W - MeasureText(nowTxt, 20) - 20, 124, 20, COL_STAR);
 
                 DrawTextCentered("arrows: left/right switch wheel, up/down adjust (past times ring tomorrow)",
                                  398, 14, (Color){ 0x8A, 0x90, 0xB0, 255 });
