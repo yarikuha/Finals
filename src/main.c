@@ -230,7 +230,7 @@ int main(int argc, char *argv[])
                         minutes = (minutes + (wheelStep > 0 ? 1 : -1) + 60) % 60;
                 }
 
-                // 拖曳：按住輪內並上下移動，每 400px 換一格（大幅降低靈敏度）
+                // 拖曳：按住輪內並上下移動，每 1200px 換一格（大幅降低靈敏度）
                 if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
                 {
                     if (CheckCollisionPointRec(m, hourWheel))
@@ -240,7 +240,7 @@ int main(int argc, char *argv[])
                 }
                 if (IsMouseButtonDown(MOUSE_BUTTON_LEFT) && draggingWheel >= 0)
                 {
-                    float delta = (dragStartY - m.y) / 400.0f;
+                    float delta = (dragStartY - m.y) / 1200.0f;
                     int step = (int)(delta + (delta > 0 ? 0.5f : -0.5f));
                     int max = (draggingWheel == 0) ? 24 : 60;
                     int v = ((dragStartVal + step) % max + max) % max;
