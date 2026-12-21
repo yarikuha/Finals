@@ -217,8 +217,8 @@ int main(int argc, char *argv[])
             else
             {
                 // 鬧鐘模式：滾動時間軸（拖曳／滾輪／鍵盤調整，數值環繞 0～23 / 0～59）
-                Rectangle hourWheel   = { 295, 162, 90, 150 };
-                Rectangle minuteWheel = { 415, 162, 90, 150 };
+                Rectangle hourWheel   = { 295, 154, 90, 160 };
+                Rectangle minuteWheel = { 415, 154, 90, 160 };
                 Vector2 m = GetMousePosition();
                 float wheelStep = GetMouseWheelMove();
 
@@ -230,7 +230,7 @@ int main(int argc, char *argv[])
                         minutes = (minutes + (wheelStep > 0 ? 1 : -1) + 60) % 60;
                 }
 
-                // 拖曳：按住輪內並上下移動，每 56px 換一格（降低靈敏度）
+                // 拖曳：按住輪內並上下移動，每 84px 換一格（進一步降低靈敏度）
                 if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
                 {
                     if (CheckCollisionPointRec(m, hourWheel))
@@ -240,7 +240,7 @@ int main(int argc, char *argv[])
                 }
                 if (IsMouseButtonDown(MOUSE_BUTTON_LEFT) && draggingWheel >= 0)
                 {
-                    float delta = (dragStartY - m.y) / 56.0f;
+                    float delta = (dragStartY - m.y) / 84.0f;
                     int step = (int)(delta + (delta > 0 ? 0.5f : -0.5f));
                     int max = (draggingWheel == 0) ? 24 : 60;
                     int v = ((dragStartVal + step) % max + max) % max;
@@ -370,12 +370,12 @@ int main(int argc, char *argv[])
             else
             {
                 // ---- 鬧鐘模式：滾動時間軸（wake me up at __:__） ----
-                DrawTextCentered("wake me up at", 128, 22, COL_PURPLE);
+                DrawTextCentered("wake me up at", 120, 22, COL_PURPLE);
 
                 // 小時輪 + 冒號 + 分鐘輪（與更新階段座標一致）；鍵盤選取輪以黃框標示
-                DrawTimeWheel((Rectangle){ 295, 162, 90, 150 }, hours, 24, 36, 28, selectedWheel == 0);
-                DrawText(":", 394, 219, 36, COL_STAR);
-                DrawTimeWheel((Rectangle){ 415, 162, 90, 150 }, minutes, 60, 36, 28, selectedWheel == 1);
+                DrawTimeWheel((Rectangle){ 295, 154, 90, 160 }, hours, 24, 40, 30, selectedWheel == 0);
+                DrawText(":", 393, 212, 44, COL_STAR);
+                DrawTimeWheel((Rectangle){ 415, 154, 90, 160 }, minutes, 60, 40, 30, selectedWheel == 1);
 
                 DrawTextCenteredAt("HOURS", 320, 14, COL_PURPLE, 340);
                 DrawTextCenteredAt("MINUTES", 320, 14, COL_PURPLE, 460);
