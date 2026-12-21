@@ -1,7 +1,11 @@
 // 起床鬧鐘挑戰（C + Raylib 桌面版）——主程式與狀態機。
 //
-// 流程：SETUP（設定時/分）→ COUNTDOWN（倒數）→ RINGING（響鈴 + 小遊戲）→ DONE（過關）
+// 流程：SETUP（選擇模式 + 設定時間）→ COUNTDOWN（倒數）→ RINGING（響鈴 + 小遊戲）→ DONE（過關）
 // 小遊戲由 registry 隨機挑選，過關後鬧鐘自動關閉（機制與骨架相同）。
+//
+// 兩種設定模式：
+//   - 倒計時模式（COUNTDOWN）：設定「時長」，例如 8 小時後響鈴。
+//   - 鬧鐘模式（ALARM CLOCK）：設定「目標時間」，連結電腦時間，例如 7:00 響鈴。
 //
 // 視覺風格：Pixel Night Sky（像素星空風）
 //   - 設定/倒數/響鈴：午夜藍星空 + 閃爍星星 + 像素月亮
@@ -12,6 +16,7 @@
 //   → 跳過設定畫面，直接以 10 秒倒數開始，方便快速測試響鈴與完整流程。
 #include "raylib.h"
 #include <string.h>
+#include <time.h>
 #include "alarm.h"
 #include "sky.h"
 #include "games/game.h"
@@ -39,6 +44,12 @@ typedef enum {
     STATE_RINGING,    // 響鈴 + 小遊戲進行中
     STATE_DONE,       // 過關完成
 } GameState;
+
+// 設定模式：倒計時（時長）或鬧鐘（目標時間，連結電腦時間）。
+typedef enum {
+    MODE_COUNTDOWN,   // 倒計時模式：設定「時長」，例如 8 小時後響鈴
+    MODE_ALARM,       // 鬧鐘模式：設定「目標時間」，例如 7:00 響鈴
+} AlarmMode;
 
 // ---------------------------------------------------------------------------
 // UI 小工具
@@ -115,6 +126,7 @@ int main(int argc, char *argv[])
     SkyInit();
 
     GameState state = STATE_SETUP;
+    AlarmMode mode = MODE_COUNTDOWN;   // 預設倒計時模式
     int hours = 8;              // 預設 8 小時
     int minutes = 0;            // 預設 0 分鐘
     const Game *game = NULL;
@@ -137,11 +149,17 @@ int main(int argc, char *argv[])
         {
         case STATE_SETUP:
         {
+            // 模式切換按鈕（倒計時 / 鬧鐘）
+            Rectangle modeCountdownBtn = { 240, 78, 140, 40 };
+            Rectangle modeAlarmBtn     = { 420, 78, 140, 40 };
+            if (ButtonClicked(modeCountdownBtn, true)) mode = MODE_COUNTDOWN;
+            if (ButtonClicked(modeAlarmBtn, true))     mode = MODE_ALARM;
+
             // 滑鼠點擊 +/- 按鈕調整；小時 0～23、分鐘 0～59（不允許負數）
-            Rectangle hourMinus   = { 146, 163, 44, 44 };
-            Rectangle hourPlus    = { 330, 163, 44, 44 };
-            Rectangle minuteMinus = { 426, 163, 44, 44 };
-            Rectangle minutePlus  = { 610, 163, 44, 44 };
+            Rectangle hourMinus   = { 146, 173, 44, 44 };
+            Rectangle hourPlus    = { 330, 173, 44, 44 };
+            Rectangle minuteMinus = { 426, 173, 44, 44 };
+            Rectangle minutePlus  = { 610, 173, 44, 44 };
             Rectangle startBtn    = { 325, 310, 150, 48 };
 
             if (ButtonClicked(hourMinus, true))
@@ -153,11 +171,26 @@ int main(int argc, char *argv[])
             if (ButtonClicked(minutePlus, true))
                 if (minutes < 59) minutes++;
 
-            // 0 小時 0 分鐘時不能開始
-            bool canStart = (hours > 0 || minutes > 0);
+            // 倒計時模式：0 時 0 分不能開始；鬧鐘模式：任何時間都合法（00:00 也可以）
+            bool canStart = (mode == MODE_ALARM) || (hours > 0 || minutes > 0);
             if (ButtonClicked(startBtn, canStart) && canStart)
             {
-                AlarmSet(hours * 3600 + minutes * 60);   // 換算成總秒數
+                if (mode == MODE_COUNTDOWN)
+                {
+                    AlarmSet(hours * 3600 + minutes * 60);   // 倒計時：時長換算成總秒數
+                }
+                else
+                {
+                    // 鬧鐘模式：讀取電腦時間，算出「還差幾秒到目標時間」。
+                    // 目標時間今天已過 → 自動算到明天（+24 小時）。
+                    time_t now = time(NULL);
+                    struct tm *lt = localtime(&now);
+                    int nowSec = lt->tm_hour * 3600 + lt->tm_min * 60 + lt->tm_sec;
+                    int targetSec = hours * 3600 + minutes * 60;
+                    int delta = targetSec - nowSec;
+                    if (delta < 0) delta += 24 * 3600;
+                    AlarmSet(delta);
+                }
                 state = STATE_COUNTDOWN;
             }
             break;
@@ -210,28 +243,56 @@ int main(int argc, char *argv[])
         switch (state)
         {
         case STATE_SETUP:
+        {
             DrawNightSky(0.0f);
             DrawTextCentered("WAKE-UP ALARM CHALLENGE", 40, 30, COL_STAR);
-            DrawTextCentered("Wake me up in...", 92, 20, COL_PURPLE);
+
+            // 模式切換按鈕（與更新階段座標一致）；選中的模式以亮色底 + 黃字標示
+            DrawButton((Rectangle){ 240, 78, 140, 40 }, "COUNTDOWN", 16,
+                       mode == MODE_COUNTDOWN ? COL_BTN_HOVER : COL_BTN,
+                       COL_BTN_HOVER,
+                       mode == MODE_COUNTDOWN ? COL_STAR : COL_PURPLE, true);
+            DrawButton((Rectangle){ 420, 78, 140, 40 }, "ALARM CLOCK", 16,
+                       mode == MODE_ALARM ? COL_BTN_HOVER : COL_BTN,
+                       COL_BTN_HOVER,
+                       mode == MODE_ALARM ? COL_STAR : COL_PURPLE, true);
+
+            // 副標題依模式變化
+            DrawTextCentered(mode == MODE_COUNTDOWN ? "Wake me up in..." : "Wake me up at...",
+                             124, 20, COL_PURPLE);
 
             // 小時面板 + 加減按鈕
-            DrawNumberPanel((Rectangle){ 200, 140, 120, 90 }, hours);
+            DrawNumberPanel((Rectangle){ 200, 150, 120, 90 }, hours);
             DrawTextCenteredAt("HOURS", 248, 18, COL_PURPLE, 260);
             // 分鐘面板 + 加減按鈕
-            DrawNumberPanel((Rectangle){ 480, 140, 120, 90 }, minutes);
+            DrawNumberPanel((Rectangle){ 480, 150, 120, 90 }, minutes);
             DrawTextCenteredAt("MINUTES", 248, 18, COL_PURPLE, 540);
 
-            DrawTextCentered("Set hours and minutes, then press START", 380, 16,
-                             (Color){ 0x8A, 0x90, 0xB0, 255 });
+            // 鬧鐘模式：顯示目前電腦時間，方便設定目標時間
+            if (mode == MODE_ALARM)
+            {
+                time_t now = time(NULL);
+                struct tm *lt = localtime(&now);
+                DrawTextCentered(TextFormat("NOW: %02d:%02d:%02d",
+                                            lt->tm_hour, lt->tm_min, lt->tm_sec),
+                                 280, 20, COL_STAR);
+            }
+
+            DrawTextCentered(mode == MODE_COUNTDOWN
+                                 ? "Set hours and minutes, then press START"
+                                 : "Set target time, then press START (past times ring tomorrow)",
+                             380, 16, (Color){ 0x8A, 0x90, 0xB0, 255 });
 
             // 按鈕繪製（與更新階段的座標完全一致）
-            DrawButton((Rectangle){ 146, 163, 44, 44 }, "-", 24, COL_BTN, COL_BTN_HOVER, COL_STAR, true);
-            DrawButton((Rectangle){ 330, 163, 44, 44 }, "+", 24, COL_BTN, COL_BTN_HOVER, COL_STAR, true);
-            DrawButton((Rectangle){ 426, 163, 44, 44 }, "-", 24, COL_BTN, COL_BTN_HOVER, COL_STAR, true);
-            DrawButton((Rectangle){ 610, 163, 44, 44 }, "+", 24, COL_BTN, COL_BTN_HOVER, COL_STAR, true);
+            DrawButton((Rectangle){ 146, 173, 44, 44 }, "-", 24, COL_BTN, COL_BTN_HOVER, COL_STAR, true);
+            DrawButton((Rectangle){ 330, 173, 44, 44 }, "+", 24, COL_BTN, COL_BTN_HOVER, COL_STAR, true);
+            DrawButton((Rectangle){ 426, 173, 44, 44 }, "-", 24, COL_BTN, COL_BTN_HOVER, COL_STAR, true);
+            DrawButton((Rectangle){ 610, 173, 44, 44 }, "+", 24, COL_BTN, COL_BTN_HOVER, COL_STAR, true);
+            bool canStart = (mode == MODE_ALARM) || (hours > 0 || minutes > 0);
             DrawButton((Rectangle){ 325, 310, 150, 48 }, "START", 24, COL_BTN, COL_BTN_HOVER, COL_STAR,
-                       (hours > 0 || minutes > 0));
+                       canStart);
             break;
+        }
 
         case STATE_COUNTDOWN:
             DrawNightSky(0.6f);   // 更暗，營造深夜等待感
